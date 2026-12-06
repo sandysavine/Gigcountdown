@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#101c19" />
+    <link rel="manifest" href="manifest.json" />
+    <title>Drive Countdown</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #101c19;
+        color: #f1f5f3;
+        font: 16px system-ui;
+      }
+      main {
+        max-width: 560px;
+        margin: auto;
+        padding: 18px;
+      }
+      h1 {
+        font-size: 24px;
+      }
+      h2 {
+        font-size: 17px;
+      }
+      section {
+        background: #1c302a;
+        border-radius: 18px;
+        padding: 18px;
+        margin: 14px 0;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        border-radius: 10px;
+        padding: 13px;
+        border: 1px solid #577068;
+        background: #243d35;
+        color: white;
+        min-width: 0;
+      }
+      button {
+        cursor: pointer;
+      }
+      button.primary {
+        background: #a3efba;
+        color: #10261a;
+        font-weight: bold;
+        width: 100%;
+        margin: 8px 0;
+      }
+      input {
+        width: 100%;
+      }
+      label {
+        display: block;
+        margin: 8px 0;
+      }
+      small {
+        color: #b5c9bf;
+      }
+      .hero {
+        text-align: center;
+      }
+      #remaining {
+        font-size: clamp(48px, 13vw, 78px);
+        font-weight: 800;
+        letter-spacing: -3px;
+        margin: 6px 0;
+      }
+      progress {
+        width: 100%;
+        accent-color: #a3efba;
+        height: 15px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .row > * {
+        flex: 1;
+      }
+      #log div {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-bottom: 1px solid #577068;
+        padding: 10px 0;
+      }
+      #log span {
+        flex: 1;
+      }
+      #log button {
+        padding: 7px;
+      }
+      #status {
+        min-height: 24px;
+      }
+      details {
+        margin: 12px 0;
+      }
+      summary {
+        cursor: pointer;
+      }
+      a {
+        color: #a3efba;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Drive Countdown</h1>
+      <small id="date"></small>
+      <section class="hero">
+        <small id="caption">REMAINING TODAY</small>
+        <div id="remaining"></div>
+        <progress id="progress" max="100"></progress>
+        <p id="totals"></p>
+        <small id="weekly"></small>
+      </section>
+      <section>
+        <button class="primary" id="mic" style="font-size: 24px; padding: 22px">
+          Speak earnings</button
+        ><small>Say “ride 12 dollars and 50 cents” or “cash tip 5”.</small
+        ><label for="voice">Dictate or type</label>
+        <div class="row">
+          <input id="voice" placeholder="Ride 12.50" /><button id="parse">
+            Add
+          </button>
+        </div>
+        <p id="status" role="status"></p>
+        <div class="row">
+          <select id="type">
+            <option>Uber ride</option>
+            <option>Uber Eats</option>
+            <option>DoorDash</option>
+            <option>Roadie</option>
+            <option>App tip</option>
+            <option>Cash tip</option>
+            <option>Cash ride</option>
+            <option>Bonus</option>
+            <option>Other delivery</option>
+            <option>Other</option></select
+          ><input
+            id="amount"
+            type="number"
+            inputmode="decimal"
+            min="0.01"
+            step="0.01"
+            placeholder="Amount ($)"
+          />
+        </div>
+        <button class="primary" id="add">Record earnings</button
+        ><button id="undo">Undo last entry</button>
+      </section>
+      <section>
+        <h2>Goals</h2>
+        <div class="row">
+          <label
+            >Daily ($)<input
+              id="daily"
+              type="number"
+              min="1"
+              step="0.01" /></label
+          ><label
+            >Weekly ($)<input id="weekgoal" type="number" min="1" step="0.01"
+          /></label>
+        </div>
+        <button id="savegoals">Save goals</button
+        ><label
+          ><input id="speak" type="checkbox" style="width: auto" /> Spoken
+          confirmation</label
+        >
+      </section>
+      <section>
+        <h2>Earnings history</h2>
+        <div class="row">
+          <select id="period">
+            <option value="today">Today</option>
+            <option value="week">This week</option>
+            <option value="month">This month</option>
+            <option value="year">This year</option>
+            <option value="all">All time</option></select
+          ><input id="pickdate" type="date" aria-label="View specific day" />
+        </div>
+        <p id="historytotal"></p>
+        <div id="breakdown"></div>
+        <div id="log"></div>
+      </section>
+      <section>
+        <h2>Data & installation</h2>
+        <div class="row">
+          <button id="csv">Export CSV</button><button id="backup">Backup</button
+          ><button id="restore">Restore</button>
+        </div>
+        <input id="file" type="file" accept="application/json" hidden />
+        <p>
+          <small id="datahelp"
+            >Data stays on this device. Back up regularly. Days reset
+            automatically at midnight; history is retained. Weeks start Monday.
+            Use only while safely parked. Enter tips separately only if not
+            included in the ride amount.</small
+          >
+        </p>
+        <button id="install" hidden>Install app</button
+        ><small id="installhelp"
+          >In Chrome, open the menu and choose Add to Home screen or Install
+          app.</small
+        >
+      </section>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>
