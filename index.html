@@ -178,6 +178,10 @@
           ><input id="speak" type="checkbox" style="width: auto" /> Spoken
           confirmation</label
         >
+        <label for="daystart">Day starts at (local time)</label>
+        <input id="daystart" type="time" required />
+        <button id="savedaystart">Save day start</button>
+        <small>Changing this reassigns entries based on their recorded time.</small>
       </section>
       <section>
         <h2>Earnings history</h2>
@@ -191,6 +195,7 @@
           ><input id="pickdate" type="date" aria-label="View specific day" />
         </div>
         <p id="historytotal"></p>
+        <p id="reviewtimes" role="status"></p>
         <div id="breakdown"></div>
         <div id="log"></div>
       </section>
@@ -203,8 +208,8 @@
         <input id="file" type="file" accept="application/json" hidden />
         <p>
           <small id="datahelp"
-            >Data stays on this device. Back up regularly. Days reset
-            automatically at midnight; history is retained. Weeks start Monday.
+            >Data stays on this device. Back up regularly. Days start at the
+            configured local time; history is retained. Weeks start Monday.
             Use only while safely parked. Enter tips separately only if not
             included in the ride amount.</small
           >

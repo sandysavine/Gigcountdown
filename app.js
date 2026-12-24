@@ -6,13 +6,52 @@ const $ = (id) => document.getElementById(id),
       style: "currency",
       currency: "USD",
     }).format(c / 100),
-  day = (d = new Date()) =>
+  calendarDay = (d = new Date()) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
-  week = () => {
-    let d = new Date();
+  dateFromDay = (s) => {
+    const [year, month, date] = s.split("-").map(Number);
+    return new Date(year, month - 1, date, 12);
+  },
+  previousDay = (s) => {
+    const d = dateFromDay(s);
+    d.setDate(d.getDate() - 1);
+    return calendarDay(d);
+  },
+  day = (d = new Date()) =>
+    d.getHours() * 60 + d.getMinutes() < startMinutes(state.dayStart)
+      ? previousDay(calendarDay(d))
+      : calendarDay(d),
+  week = (s = day()) => {
+    let d = dateFromDay(s);
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    return day(d);
+    return calendarDay(d);
   };
+function validStartTime(value) {
+  return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+function startMinutes(value) {
+  const [hours, minutes] = value.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+function entryMinutes(entry) {
+  if (entry.minute !== undefined) return entry.minute;
+  const match = entry.time.trim().match(/^(\d{1,2}):(\d{2})(?::[0-5]\d)?(?:\s*([ap])\.?m\.?)?$/i);
+  if (!match) return null;
+  let hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (minutes > 59 || (match[3] ? hours < 1 || hours > 12 : hours > 23)) return null;
+  if (match[3]) hours = hours % 12 + (match[3].toLowerCase() === "p" ? 12 : 0);
+  return hours * 60 + minutes;
+}
+function entryDay(entry) {
+  const minutes = entryMinutes(entry);
+  return minutes !== null && minutes < startMinutes(state.dayStart)
+    ? previousDay(entry.date)
+    : entry.date;
+}
+function normalizeState(value) {
+  return { ...value, dayStart: value.dayStart === undefined ? "04:00" : value.dayStart };
+}
 const localMode =
   location.hostname === "127.0.0.1" && location.port === "8765";
 let localToken;
@@ -42,14 +81,14 @@ function localRequest(method, body) {
   return request.status === 204 ? null : request.responseText;
 }
 let localVersion;
-let state = { daily: 20000, weekly: 100000, speak: true, entries: [] };
+let state = { daily: 20000, weekly: 100000, speak: true, dayStart: "04:00", entries: [] };
 let readFailed = false;
 try {
   let s = localMode ? localRequest("GET") : localStorage.getItem(key);
   if (s) {
     const loaded = JSON.parse(s);
     if (!validState(loaded)) throw new Error("Invalid saved data");
-    state = loaded;
+    state = normalizeState(loaded);
   }
 } catch (e) {
   readFailed = true;
@@ -89,13 +128,16 @@ function say(s) {
   }
 }
 function today() {
-  return state.entries.filter((e) => e.date === day());
+  const current = day();
+  return state.entries.filter((e) => entryDay(e) === current);
 }
 function render() {
-  let t = sum(today()),
+  let d = day(),
+    weekStart = week(d),
+    t = sum(state.entries.filter((e) => entryDay(e) === d)),
     r = state.daily - t,
-    w = sum(state.entries.filter((e) => e.date >= week() && e.date <= day()));
-  $("date").textContent = new Date().toLocaleDateString(undefined, {
+    w = sum(state.entries.filter((e) => entryDay(e) >= weekStart && entryDay(e) <= d));
+  $("date").textContent = dateFromDay(d).toLocaleDateString(undefined, {
     dateStyle: "full",
   });
   $("caption").textContent =
@@ -106,21 +148,25 @@ function render() {
   $("weekly").textContent =
     `Week: ${money(w)} earned · ${money(Math.max(0, state.weekly - w))} remaining`;
   let p = $("period").value,
-    d = day(),
     specific = $("pickdate").value;
-  let a = state.entries.filter((e) =>
-    specific
-      ? e.date === specific
+  let a = state.entries.filter((e) => {
+    const date = entryDay(e);
+    return specific
+      ? date === specific
       : p === "today"
-        ? e.date === d
+        ? date === d
         : p === "week"
-          ? e.date >= week() && e.date <= d
+          ? date >= weekStart && date <= d
           : p === "month"
-            ? e.date.slice(0, 7) === d.slice(0, 7)
+            ? date.slice(0, 7) === d.slice(0, 7)
             : p === "year"
-              ? e.date.slice(0, 4) === d.slice(0, 4)
-              : true,
-  );
+              ? date.slice(0, 4) === d.slice(0, 4)
+              : true;
+  });
+  const reviewCount = state.entries.filter((e) => entryMinutes(e) === null).length;
+  $("reviewtimes").textContent = reviewCount
+    ? `${reviewCount} ${reviewCount === 1 ? "entry has" : "entries have"} an unrecognized time. The recorded date was kept; review it in All time history.`
+    : "";
   $("historytotal").textContent = `${money(sum(a))} · ${a.length} entries`;
   let groups = {};
   a.forEach((e) => (groups[e.type] = (groups[e.type] || 0) + e.cents));
@@ -133,7 +179,7 @@ function render() {
       s = document.createElement("span"),
       b = document.createElement("button"),
       edit = document.createElement("button");
-    s.textContent = `${e.date} ${e.time} · ${e.type} · ${money(e.cents)}`;
+    s.textContent = `${entryDay(e)} ${e.time} · ${e.type} · ${money(e.cents)}${entryMinutes(e) === null ? " · time needs review" : ""}`;
     b.textContent = "Delete";
     b.onclick = () => {
       if (confirm("Delete this entry?")) {
@@ -152,7 +198,33 @@ function render() {
         render();
       }
     };
-    row.append(s, edit, b);
+    row.append(s, edit);
+    if (entryMinutes(e) === null) {
+      const fix = document.createElement("button");
+      fix.textContent = "Fix date/time";
+      fix.onclick = () => {
+        const date = prompt("Actual calendar date (YYYY-MM-DD)", e.date);
+        if (date === null) return;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || calendarDay(dateFromDay(date)) !== date) {
+          say("Enter a valid calendar date.");
+          return;
+        }
+        const time = prompt("Actual local time (24-hour HH:MM)");
+        if (time === null) return;
+        if (!validStartTime(time)) {
+          say("Enter a valid time in 24-hour HH:MM format.");
+          return;
+        }
+        e.date = date;
+        e.time = time;
+        e.minute = startMinutes(time);
+        if (!save()) return;
+        render();
+        say("Entry date and time corrected.");
+      };
+      row.append(fix);
+    }
+    row.append(b);
     $("log").append(row);
   });
 }
@@ -162,10 +234,12 @@ function add(type, v) {
     say("Enter a valid positive amount.");
     return false;
   }
+  const now = new Date();
   state.entries.push({
     id: crypto.randomUUID(),
-    date: day(),
-    time: new Date().toLocaleTimeString([], {
+    date: calendarDay(now),
+    minute: now.getHours() * 60 + now.getMinutes(),
+    time: now.toLocaleTimeString([], {
       hour: "2-digit",
       minute: "2-digit",
     }),
@@ -307,6 +381,7 @@ function sync() {
   $("daily").value = state.daily / 100;
   $("weekgoal").value = state.weekly / 100;
   $("speak").checked = state.speak;
+  $("daystart").value = state.dayStart;
 }
 $("add").onclick = () => {
   if (add($("type").value, $("amount").value)) $("amount").value = "";
@@ -318,6 +393,17 @@ $("voice").onkeydown = (e) => {
   if (e.key === "Enter") $("parse").click();
 };
 $("undo").onclick = undo;
+$("savedaystart").onclick = () => {
+  const value = $("daystart").value;
+  if (!validStartTime(value)) {
+    say("Enter a valid day start time.");
+    return;
+  }
+  state.dayStart = value;
+  if (!save()) return;
+  render();
+  say("Day start saved.");
+};
 $("savegoals").onclick = () => {
   let a = Number($("daily").value),
     b = Number($("weekgoal").value);
@@ -383,7 +469,7 @@ $("csv").onclick = () =>
     "Date,Time,Category,Amount\n" +
       state.entries
         .map((e) =>
-          [e.date, e.time, e.type, (e.cents / 100).toFixed(2)]
+          [entryDay(e), e.time, e.type, (e.cents / 100).toFixed(2)]
             .map((v) => '"' + String(v).replaceAll('"', '""') + '"')
             .join(","),
         )
@@ -406,6 +492,7 @@ function validState(s) {
     Number.isSafeInteger(s.weekly) &&
     s.weekly > 0 &&
     typeof s.speak === "boolean" &&
+    (s.dayStart === undefined || validStartTime(s.dayStart)) &&
     Array.isArray(s.entries) &&
     s.entries.every(
       (e) =>
@@ -414,6 +501,8 @@ function validState(s) {
         typeof e.id === "string" &&
         typeof e.type === "string" &&
         typeof e.time === "string" &&
+        (e.minute === undefined ||
+          (Number.isInteger(e.minute) && e.minute >= 0 && e.minute < 1440)) &&
         typeof e.date === "string" &&
         /^\d{4}-\d{2}-\d{2}$/.test(e.date) &&
         Number.isSafeInteger(e.cents) &&
@@ -426,7 +515,7 @@ $("file").onchange = async () => {
     let s = JSON.parse(await $("file").files[0].text());
     if (!validState(s)) throw Error();
     if (confirm("Replace all current data with this backup?")) {
-      state = s;
+      state = normalizeState(s);
       if (save(true)) {
         sync();
         render();
@@ -455,12 +544,18 @@ if (!localMode && "serviceWorker" in navigator)
 if (localMode) {
   $("installhelp").hidden = true;
   $("datahelp").textContent =
-    "Data is stored in the Android app. Uninstalling it removes that data; export backups regularly. Weeks start Monday. Use only while safely parked. Enter tips separately only if not included in the ride amount.";
+    "Data is stored in the Android app. Uninstalling it removes that data; export backups regularly. Days start at the configured local time; weeks start Monday. Use only while safely parked. Enter tips separately only if not included in the ride amount.";
 }
 sync();
 render();
 if (readFailed) $("status").textContent = "Saved data is unavailable. Reopen the app or restore a backup.";
-setInterval(render, 60000);
+function scheduleRender() {
+  setTimeout(() => {
+    render();
+    scheduleRender();
+  }, 60000 - (Date.now() % 60000));
+}
+scheduleRender();
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) render();
 });

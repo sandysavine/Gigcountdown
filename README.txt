@@ -40,4 +40,22 @@ ORIGINAL BROWSER-ONLY VERSION
 3. In Settings > Pages, choose Deploy from a branch, main, / (root), Save.
 4. Once published, open the URL displayed in Settings > Pages in Chrome on Android.
 5. Chrome menu > Install app or Add to Home screen. Grant microphone permission when requested.
-Default goals: $200 daily and $1,000 weekly, both editable. Weeks begin Monday; days reset at local midnight. Voice recognition depends on browser and internet; keyboard dictation and manual entry are alternatives. Data is local to the browser/app; export backups regularly. No accounts or server database. Use only while parked. This package has not been tested on a physical Android device.
+Default goals: $200 daily and $1,000 weekly, both editable. Voice recognition depends on browser and internet; keyboard dictation and manual entry are alternatives. Data is local to the browser/app; export backups regularly. No accounts or server database. Use only while parked. This package has not been tested on a physical Android device.
+
+DAY START AND EXISTING DATA
+The day starts at 4:00 AM local time by default. Change it in Goals using
+Day starts at, then Save day start. Earnings before that time count toward
+the preceding day. Weeks begin Monday using the same day boundary. Daily and
+weekly totals, history, undo and CSV exports use the selected boundary.
+Changing it reassigns entries, including previous entries, rather than
+permanently changing their original recorded dates and times.
+
+Older entries and backups contain only a recorded date and a displayed time.
+Recognizable 12-hour and 24-hour times are used to assign their days. If a
+time cannot be interpreted, the original date is kept and the entry is
+flagged for review in All time history. Use Fix date/time on that entry to
+enter its actual calendar date and local time if known. New entries store their local
+time numerically so they can be reassigned without parsing display text.
+JSON backups retain the original date and time and the day-start setting;
+restoring an older backup without a setting defaults to 4:00 AM. CSV exports
+show the assigned day rather than the original calendar date.
